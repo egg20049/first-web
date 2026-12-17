@@ -269,6 +269,8 @@
  
 /* 相册页面 */
 .album-page {
+  width: min(960px, 92%);
+  margin: auto;
   padding: 40px 0;
   animation: album-appear 0.3s ease;
 }
@@ -477,6 +479,8 @@
           <article class="card" data-album="beijing">
             <img
               class="travel-photo"
+              loading="lazy"
+              decoding="async"
               src="./images/beijing.jpg"
               alt="北京旅行照片"
             >
@@ -488,6 +492,8 @@
           <article class="card" data-album="shanghai">
             <img
               class="travel-photo"
+              loading="lazy"
+              decoding="async"
               src="./images/shanghai.jpg"
               alt="上海旅行照片"
             >
@@ -499,6 +505,8 @@
           <article class="card" data-album="qingzhou">
             <img
               class="travel-photo"
+              loading="lazy"
+              decoding="async"
               src="./images/qingzhou.jpg"
               alt="青州旅行照片"
             >
@@ -510,7 +518,9 @@
           <article class="card" data-album="japan">
            <img
              class="travel-photo"
-             src="./images/Japan.jpg"
+             loading="lazy"
+              decoding="async"
+              src="./images/Japan.jpg"
              alt="东京旅行照片"
            >
             <h3>Tokyo · 日本</h3>
@@ -521,6 +531,8 @@
           <article class="card" data-album="thailand">
             <img
               class="travel-photo"
+              loading="lazy"
+              decoding="async"
               src="./images/Bangkok.jpg"
               alt="泰国旅行照片"
             >
@@ -532,7 +544,9 @@
           <article class="card" data-album="malaysia">
           <img
             class="travel-photo"
-            src="./images/Malaysia.jpg"
+            loading="lazy"
+              decoding="async"
+              src="./images/Malaysia.jpg"
             alt="马来西亚旅行照片"
           > 
             <h3>Penang & Kuala Lumpur · 马来西亚</h3>
@@ -543,6 +557,8 @@
           <article class="card" data-album="next">
             <img
               class="travel-photo"
+              loading="lazy"
+              decoding="async"
               src="./images/next.jpg"
               alt="下一站旅行照片"
             >
@@ -630,7 +646,7 @@
   >‹</button>
 
   <figure class="lightbox-figure">
-    <img id="lightbox-image" src="" alt="">
+    <img id="lightbox-image" decoding="async" alt="">
     <figcaption id="lightbox-caption"></figcaption>
   </figure>
 
@@ -674,6 +690,8 @@
 
     // 彩蛋二：温柔的小旋律
     let musicAudio = null;
+    let musicRequested = false;
+    let musicAttempt = 0;
     
         // 隐藏彩蛋：连续点击音乐按钮解锁惊喜
     let secretClickCount = 0;
@@ -698,36 +716,35 @@ function toggleMusic() {
   const button = document.getElementById("musicBtn");
   const wish = document.getElementById("wish");
 
-  // 第一次点击时，加载真实歌曲
+  // 用户点击时才加载音乐，不占用首页的加载资源。
   if (!musicAudio) {
-    musicAudio = new Audio("music/Passionfruit-Drake.mp3");
+    musicAudio = new Audio();
+    musicAudio.preload = "none";
+    musicAudio.src = "./music/Passionfruit-Drake.mp3";
     musicAudio.loop = true;
-
-    musicAudio.addEventListener("error", function () {
-      wish.textContent =
-        "音乐加载失败，请检查歌曲文件路径是否正确。";
-      button.textContent = "♫ 播放小彩蛋";
-    });
   }
 
-  // 正在播放时，停止并回到开头
-  if (!musicAudio.paused) {
+  const attempt = ++musicAttempt;
+
+  // 也能取消正在缓冲的播放；忽略旧播放请求的异步结果。
+  if (musicRequested) {
+    musicRequested = false;
     musicAudio.pause();
-    musicAudio.currentTime = 0;
+    if (musicAudio.readyState > 0) musicAudio.currentTime = 0;
     button.textContent = "♫ 播放小彩蛋";
     return;
   }
 
-  // 开始播放真实歌曲
-  musicAudio.play()
-    .then(function () {
-      button.textContent = "♫ 停止音乐";
-    })
-    .catch(function () {
-      wish.textContent =
-        "歌曲暂时无法播放，请刷新页面后再试。";
-      button.textContent = "♫ 播放小彩蛋";
-    });
+  musicRequested = true;
+  button.textContent = "♫ 停止音乐";
+  musicAudio.play().catch(function () {
+    if (attempt !== musicAttempt) return;
+    musicRequested = false;
+    button.textContent = "♫ 播放小彩蛋";
+    if (!secretUnlocked) {
+      wish.textContent = "歌曲暂时无法播放，请稍后再试。";
+    }
+  });
 }
 
     // 彩蛋三：本地模拟聊天,还没有接入 AI API
@@ -877,19 +894,19 @@ const travelAlbums = {
       {
         src: "./images/bj3.jpg",
         caption: "北京旅行 · 03"
-      }
+      },
       {
         src: "./images/bj4.jpg",
         caption: "北京旅行 · 04"
-      }
+      },
       {
         src: "./images/bj5.jpg",
         caption: "北京旅行 · 05"
-      }
+      },
       {
         src: "./images/bj6.jpg",
         caption: "北京旅行 · 06"
-      }
+      },
       {
         src: "./images/bj7.jpg",
         caption: "北京旅行 · 07"
@@ -912,23 +929,23 @@ const travelAlbums = {
       {
         src: "./images/qz3.jpg",
         caption: "青州旅行 · 03"
-      }
+      },
       {
         src: "./images/qz4.jpg",
         caption: "青州旅行 · 04"
-      }
+      },
       {
         src: "./images/qz5.jpg",
         caption: "青州旅行 · 05"
-      }
+      },
       {
         src: "./images/qz6.jpg",
         caption: "青州旅行 · 06"
-      }
+      },
       {
         src: "./images/qz7.jpg",
         caption: "青州旅行 · 07"
-      }
+      },
       {
         src: "./images/qz8.jpg",
         caption: "青州旅行 · 08"
@@ -951,7 +968,7 @@ const travelAlbums = {
       {
         src: "./images/sh3.jpg",
         caption: "上海旅行 · 03"
-      }
+      },
       {
         src: "./images/sh4.jpg",
         caption: "上海旅行 · 04"
@@ -991,10 +1008,15 @@ let currentPhotoIndex = 0;
 /* 3. 点击旅行卡片,打开对应相册 */
 document.querySelectorAll("#travel [data-album]").forEach((card) => {
   card.style.cursor = "pointer";
+  card.tabIndex = 0;
+  card.setAttribute("role", "button");
 
-  card.addEventListener("click", () => {
-    const albumId = card.dataset.album;
-    openAlbum(albumId);
+  card.addEventListener("click", () => openAlbum(card.dataset.album));
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openAlbum(card.dataset.album);
+    }
   });
 });
 
@@ -1018,10 +1040,11 @@ if (!album) {
   album.photos.forEach((photo, index) => {
     const image = document.createElement("img");
 
-    image.src = photo.src;
     image.alt = photo.caption;
     image.className = "album-photo";
     image.loading = "lazy";
+    image.decoding = "async";
+    image.src = photo.src;
 
     image.addEventListener("click", () => {
       openLightbox(index);
@@ -1040,6 +1063,8 @@ if (!album) {
 backButton.addEventListener("click", () => {
   closeLightbox();
   albumPage.hidden = true;
+  albumGrid.replaceChildren();
+  currentAlbum = null;
   document.getElementById("travel").hidden = false;
   document.getElementById("travel").scrollIntoView({
     behavior: "smooth"
