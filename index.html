@@ -125,6 +125,10 @@
       box-shadow: 0 6px 18px #d7a3db44;
     }
 
+    #musicAudio { display: block; width: min(340px, 100%); height: 42px; margin: 14px auto 0; }
+    #musicAudio[hidden], #musicStatus[hidden] { display: none !important; }
+    #musicStatus { margin: 8px auto 0; }
+
     .btn.secondary {
       background: white;
       color: var(--ink);
@@ -461,10 +465,13 @@
           <button class="btn" onclick="sprinkle(event)">
             给我一点好运 ✨
           </button>
-         <button class="btn secondary" id="musicBtn" onclick="toggleMusic(); checkSecretEasterEgg()">
+         <button class="btn secondary" id="musicBtn" aria-pressed="false" onclick="toggleMusic(); checkSecretEasterEgg()">
             ♫ 播放小彩蛋
           </button>
         </div>
+
+        <audio id="musicAudio" controls loop preload="none" src="./music/Passionfruit-Drake.mp3" hidden></audio>
+        <p class="hint" id="musicStatus" role="status" hidden></p>
 
         <p class="hint" id="wish" aria-live="polite">
           今日份宇宙能量：等待你来解锁。
@@ -689,63 +696,104 @@
     }
 
     // 彩蛋二：温柔的小旋律
-    let musicAudio = null;
+    const musicAudio = document.getElementById("musicAudio");
+    const musicButton = document.getElementById("musicBtn");
+    const musicStatus = document.getElementById("musicStatus");
     let musicRequested = false;
     let musicAttempt = 0;
-    
-        // 隐藏彩蛋：连续点击音乐按钮解锁惊喜
+
+    // 隐藏彩蛋：连续点击音乐按钮解锁惊喜
     let secretClickCount = 0;
     let secretUnlocked = false;
 
     function checkSecretEasterEgg() {
       if (secretUnlocked) return;
-
       secretClickCount++;
-
       if (secretClickCount >= 5) {
         secretUnlocked = true;
-
-        const wish = document.getElementById("wish");
-        wish.textContent =
+        document.getElementById("wish").textContent =
           "✨ 恭喜你发现隐藏彩蛋！愿你一直被温柔和快乐包围。💖";
       }
     }
 
-   
-function toggleMusic() {
-  const button = document.getElementById("musicBtn");
-  const wish = document.getElementById("wish");
-
-  // 用户点击时才加载音乐，不占用首页的加载资源。
-  if (!musicAudio) {
-    musicAudio = new Audio();
-    musicAudio.preload = "none";
-    musicAudio.src = "./music/Passionfruit-Drake.mp3";
-    musicAudio.loop = true;
-  }
-
-  const attempt = ++musicAttempt;
-
-  // 也能取消正在缓冲的播放；忽略旧播放请求的异步结果。
-  if (musicRequested) {
-    musicRequested = false;
-    musicAudio.pause();
-    if (musicAudio.readyState > 0) musicAudio.currentTime = 0;
-    button.textContent = "♫ 播放小彩蛋";
-    return;
-  }
-
-  musicRequested = true;
-  button.textContent = "♫ 停止音乐";
-  musicAudio.play().catch(function () {
-    if (attempt !== musicAttempt) return;
-    musicRequested = false;
-    button.textContent = "♫ 播放小彩蛋";
-    if (!secretUnlocked) {
-      wish.textContent = "歌曲暂时无法播放，请稍后再试。";
+    function showMusicState(state, message) {
+      const labels = {
+        idle: "♫ 播放小彩蛋",
+        loading: "♫ 取消加载",
+        playing: "♫ 停止音乐",
+        error: "♫ 重试播放"
+      };
+      musicButton.textContent = labels[state];
+      musicButton.setAttribute("aria-pressed", String(state === "playing" || state === "loading"));
+      musicStatus.hidden = !message;
+      musicStatus.textContent = message || "";
     }
-  });
-}
+
+    function showPlaying() {
+      showMusicState("playing", musicAudio.muted || musicAudio.volume === 0
+        ? "音乐正在播放，但播放器已静音。请调高音量。"
+        : "正在播放 · Passionfruit — Drake");
+    }
+
+    // 以浏览器实际的媒体事件为准，原生控件和自定义按钮保持同步。
+    musicAudio.addEventListener("play", () => {
+      musicRequested = true;
+      showMusicState("loading", "正在加载音乐，请稍等…");
+    });
+    musicAudio.addEventListener("playing", () => {
+      if (!musicAudio.paused) {
+        musicRequested = true;
+        showPlaying();
+      }
+    });
+    musicAudio.addEventListener("waiting", () => {
+      if (musicRequested && !musicAudio.paused) {
+        showMusicState("loading", "音乐缓冲中，请稍等…");
+      }
+    });
+    musicAudio.addEventListener("pause", () => {
+      if (musicAudio.paused) {
+        musicRequested = false;
+        showMusicState("idle", "音乐已暂停");
+      }
+    });
+    musicAudio.addEventListener("volumechange", () => {
+      if (musicRequested && !musicAudio.paused && musicAudio.readyState >= 3) showPlaying();
+    });
+    musicAudio.addEventListener("error", () => {
+      musicRequested = false;
+      showMusicState("error", "音乐加载失败，请检查网络后重试。");
+    });
+
+    function toggleMusic() {
+      musicAudio.hidden = false;
+
+      if (musicRequested || !musicAudio.paused) {
+        ++musicAttempt;
+        musicRequested = false;
+        musicAudio.pause();
+        if (musicAudio.readyState > 0) musicAudio.currentTime = 0;
+        showMusicState("idle", "音乐已暂停");
+        return;
+      }
+
+      const attempt = ++musicAttempt;
+      musicAudio.preload = "auto";
+      if (musicAudio.error) musicAudio.load();
+      musicRequested = true;
+      showMusicState("loading", "正在加载音乐，请稍等…");
+
+      // play() 直接在点击事件中执行，符合浏览器的用户手势要求。
+      musicAudio.play().then(() => {
+        if (attempt === musicAttempt && !musicAudio.paused) showPlaying();
+      }).catch((error) => {
+        if (attempt !== musicAttempt || !musicRequested) return;
+        musicRequested = false;
+        showMusicState("error", error.name === "NotAllowedError"
+          ? "浏览器阻止了播放，请点击下方播放器的播放键。"
+          : "音乐暂时无法播放，请检查网络后重试。");
+      });
+    }
 
     // 彩蛋三：本地模拟聊天,还没有接入 AI API
     const form = document.getElementById("chatForm");
